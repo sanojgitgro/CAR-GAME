@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lane Dash — Mini Racing Game</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #f6f7ff;
+      --muted: #b9c0d8;
+      --panel: rgba(126, 148, 203, 0.9);
+      --accent: #71f5c0;
+      --accent-dark: #32c992;
+      --road: #343a49;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 18px;
+      color: var(--ink);
+      background:
+        radial-gradient(ellipse at 50% 0%, #314475 0%, transparent 52%),
+        linear-gradient(160deg, #101827, #17243a 60%, #101827);
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+
+    .game-shell {
+      width: min(100%, 520px);
+      
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.7rem, 5vw, 2.4rem);
+      letter-spacing: 0.04em;
+    }
+
+    .subtitle {
+      margin: 5px 0 15px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .game-card {
+      padding: 12px;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 22px;
+      background: var(--panel);
+      box-shadow: 0 20px 55px rgba(0,0,0,0.36);
+    }
+
+    .hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin: 0 3px 10px;
+      font-weight: 700;
+    }
+
+    .score-box, .speed-box {
+      min-width: 92px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.08);
+    }
+
+    .hud small {
+      display: block;
+      color: var(--muted);
+      font-size: 0.68rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .hud strong { font-size: 1.15rem; }
+
+    .canvas-wrap {
+      position: relative;
+      overflow: hidden;
+      border: 2px solid rgba(255,255,255,0.16);
+      border-radius: 16px;
+      background: #242a35;
+      line-height: 0;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      touch-action: none;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 18px;
+      background: rgba(8, 13, 24, 0.7);
+      line-height: 1.4;
+    }
+
+    .overlay[hidden] { display: none; }
+
+    .overlay-panel {
+      width: min(100%, 330px);
+      padding: 22px 18px;
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 18px;
+      background: rgba(20, 28, 48, 0.96);
+      box-shadow: 0 12px 40px rgba(0,0,0,0.35);
+    }
+
+    .overlay h2 {
+      margin: 0 0 8px;
+      font-size: 1.7rem;
+    }
+
+    .overlay p {
+      margin: 0 0 16px;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    button {
+      border: 0;
+      color: #10251f;
+      background: var(--accent);
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 120ms ease, background 120ms ease;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    button:hover { background: #8bffd2; }
+    button:active { transform: scale(0.96); }
+    button:focus-visible { outline: 3px solid white; outline-offset: 3px; }
+
+    .main-button {
+      width: 100%;
+      padding: 12px 18px;
+      border-radius: 12px;
+    }
+
+    .controls-row {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .control-button {
+      width: 76px;
+      height: 54px;
+      border-radius: 15px;
+      font-size: 1.5rem;
+      user-select: none;
+    }
+
+    .pause-button {
+      min-width: 112px;
+      padding: 12px 16px;
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 14px;
+      color: var(--ink);
+      background: rgba(255,255,255,0.1);
+    }
+
+    .pause-button:hover { background: rgba(255,255,255,0.18); }
+
+    .instructions {
+      margin: 12px 0 0;
+      color: var(--muted);
+      font-size: 0.84rem;
+    }
+
+    kbd {
+      display: inline-block;
+      min-width: 25px;
+      padding: 2px 6px;
+      border: 1px solid rgba(255,255,255,0.24);
+      border-radius: 5px;
+      color: var(--ink);
+      background: rgba(255,255,255,0.09);
+      font: inherit;
+      font-size: 0.78rem;
+    }
+
+    @media (max-width: 420px) {
+      body { padding: 10px; }
+      .game-card { padding: 8px; }
+      .score-box, .speed-box { min-width: 78px; padding: 7px 9px; }
+      .control-button { width: 70px; height: 52px; }
+      .pause-button { min-width: 98px; padding: 11px 12px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="game-shell">
+    <h1>🏁 Lane Dash</h1>
+    <p class="subtitle">Dodge traffic, keep cruising, and beat your best!</p>
+
+    <section class="game-card" aria-label="Lane Dash racing game">
+      <div class="hud">
+        <div class="score-box"><small>Score</small><strong id="score">0</strong></div>
+        <div class="speed-box"><small>Speed</small><strong id="speed">1.0×</strong></div>
+        <div class="score-box"><small>Best</small><strong id="best">0</strong></div>
+      </div>
+
+      <div class="canvas-wrap">
+        <canvas id="game" width="420" height="640" aria-label="Top-down road with your car and traffic"></canvas>
+
+        <div class="overlay" id="overlay">
+          <div class="overlay-panel">
+            <h2 id="overlayTitle">Ready to race?</h2>
+            <p id="overlayText">Use the arrow keys or the buttons below to switch lanes and dodge the traffic.</p>
+            <button class="main-button" id="startButton">Start Game</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls-row">
+        <button class="control-button" id="leftButton" aria-label="Move left">◀</button>
+        <button class="pause-button" id="pauseButton">Ⅱ &nbsp; Pause</button>
+        <button class="control-button" id="rightButton" aria-label="Move right">▶</button>
+      </div>
+
+      <p class="instructions">
+        Keyboard: <kbd>←</kbd> <kbd>→</kbd> &nbsp;|&nbsp;
+        Mobile: tap the left and right buttons
+      </p>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const canvas = document.getElementById("game");
+      const ctx = canvas.getContext("2d");
+      const scoreEl = document.getElementById("score");
+      const speedEl = document.getElementById("speed");
+      const bestEl = document.getElementById("best");
+      const overlay = document.getElementById("overlay");
+      const overlayTitle = document.getElementById("overlayTitle");
+      const overlayText = document.getElementById("overlayText");
+      const startButton = document.getElementById("startButton");
+      const pauseButton = document.getElementById("pauseButton");
+
+      const W = canvas.width;
+      const H = canvas.height;
+      const laneCount = 3;
+      const roadLeft = 48;
+      const roadWidth = W - roadLeft * 2;
+      const laneWidth = roadWidth / laneCount;
+      const carWidth = 48;
+      const carHeight = 82;
+      const colors = ["#ff775e", "#ffca55", "#9b8cff", "#5fd9ff", "#ff78c7"];
+
+      let playerLane = 1;
+      let enemies = [];
+      let score = 0;
+      let speed = 1;
+      let roadOffset = 0;
+      let spawnTimer = 0;
+      let lastTime = 0;
+      let animationId = 0;
+      let state = "ready";
+      let best = 0;
+
+      try {
+        best = Number(localStorage.getItem("laneDashBest")) || 0;
+      } catch (_) {
+        best = 0;
+      }
+      bestEl.textContent = best;
+
+      function laneCenter(lane) {
+        return roadLeft + laneWidth * (lane + 0.5);
+      }
+
+      function roundedRect(x, y, width, height, radius) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, width, height, radius);
+      }
+
+      function drawCar(x, y, color, isPlayer) {
+        // Shadow
+        ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
+        roundedRect(x - carWidth / 2 + 4, y + 5, carWidth, carHeight, 12);
+        ctx.fill();
+
+        // Wheels
+        ctx.fillStyle = "#171a22";
+        roundedRect(x - carWidth / 2 - 5, y + 13, 8, 22, 4);
+        ctx.fill();
+        roundedRect(x + carWidth / 2 - 3, y + 13, 8, 22, 4);
+        ctx.fill();
+        roundedRect(x - carWidth / 2 - 5, y + 49, 8, 22, 4);
+        ctx.fill();
+        roundedRect(x + carWidth / 2 - 3, y + 49, 8, 22, 4);
+        ctx.fill();
+
+        // Body
+        ctx.fillStyle = color;
+        roundedRect(x - carWidth / 2, y, carWidth, carHeight, 12);
+        ctx.fill();
+
+        // Hood highlight
+        ctx.fillStyle = isPlayer ? "#baffdf" : "rgba(255,255,255,0.55)";
+        roundedRect(x - carWidth / 2 + 6, y + 8, carWidth - 12, 13, 6);
+        ctx.fill();
+
+        // Windows
+        ctx.fillStyle = "#24354a";
+        roundedRect(x - carWidth / 2 + 8, y + 25, carWidth - 16, 19, 6);
+        ctx.fill();
+        roundedRect(x - carWidth / 2 + 9, y + 48, carWidth - 18, 13, 5);
+        ctx.fill();
+
+        // Lights
+        ctx.fillStyle = "#fff4ae";
+        roundedRect(x - carWidth / 2 + 5, y + 3, 10, 5, 2);
+        ctx.fill();
+        roundedRect(x + carWidth / 2 - 15, y + 3, 10, 5, 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#ff4058";
+        roundedRect(x - carWidth / 2 + 5, y + carHeight - 8, 10, 5, 2);
+        ctx.fill();
+        roundedRect(x + carWidth / 2 - 15, y + carHeight - 8, 10, 5, 2);
+        ctx.fill();
+      }
+
+      function drawRoad() {
+        // Grass
+        ctx.fillStyle = "#237451";
+        ctx.fillRect(0, 0, W, H);
+
+        // Road surface
+        ctx.fillStyle = "#343a49";
+        ctx.fillRect(roadLeft, 0, roadWidth, H);
+
+        // Road shoulders
+        ctx.fillStyle = "#e8e6d4";
+        ctx.fillRect(roadLeft - 7, 0, 7, H);
+        ctx.fillRect(roadLeft + roadWidth, 0, 7, H);
+
+        // Dashes at road edges
+        for (let y = -44 + (roadOffset % 44); y < H; y += 44) {
+          ctx.fillStyle = "#f7d969";
+          ctx.fillRect(roadLeft - 18, y, 5, 24);
+          ctx.fillRect(roadLeft + roadWidth + 13, y, 5, 24);
+        }
+
+        // Lane markings
+        ctx.fillStyle = "rgba(255,255,255,0.72)";
+        for (let lane = 1; lane < laneCount; lane++) {
+          const x = roadLeft + lane * laneWidth - 2;
+          for (let y = -70 + (roadOffset % 70); y < H; y += 70) {
+            ctx.fillRect(x, y, 4, 38);
+          }
+        }
+
+        // Small roadside details
+        for (let y = -90 + ((roadOffset * 0.7) % 90); y < H; y += 90) {
+          ctx.fillStyle = "#b8e28a";
+          ctx.beginPath();
+          ctx.arc(20, y + 18, 5, 0, Math.PI * 2);
+          ctx.arc(W - 20, y + 54, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function draw() {
+        drawRoad();
+
+        for (const enemy of enemies) {
+          drawCar(laneCenter(enemy.lane), enemy.y, enemy.color, false);
+        }
+
+        const playerY = H - carHeight - 28;
+        drawCar(laneCenter(playerLane), playerY, "#42e3a4", true);
+      }
+
+      function updateHud() {
+        scoreEl.textContent = Math.floor(score);
+        speedEl.textContent = speed.toFixed(1) + "×";
+      }
+
+      function spawnEnemy() {
+        const possibleLanes = [0, 1, 2].filter(lane =>
+          !enemies.some(enemy => enemy.lane === lane && enemy.y < 150)
+        );
+
+        if (!possibleLanes.length) return;
+
+        const lane = possibleLanes[Math.floor(Math.random() * possibleLanes.length)];
+        const color = colors[Math.floor(Math.random() * colors.length)];
+        enemies.push({ lane, y: -carHeight - 8, color, passed: false });
+      }
+
+      function checkCollision() {
+        const playerY = H - carHeight - 28;
+        const playerTop = playerY + 10;
+        const playerBottom = playerY + carHeight - 8;
+
+        return enemies.some(enemy => {
+          const enemyTop = enemy.y + 10;
+          const enemyBottom = enemy.y + carHeight - 8;
+          const sameLane = enemy.lane === playerLane;
+          const overlapsVertically = playerTop < enemyBottom && playerBottom > enemyTop;
+          return sameLane && overlapsVertically;
+        });
+      }
+
+      function gameOver() {
+        state = "over";
+        pauseButton.textContent = "Ⅱ  Pause";
+        if (animationId) cancelAnimationFrame(animationId);
+
+        const finalScore = Math.floor(score);
+        if (finalScore > best) {
+          best = finalScore;
+          bestEl.textContent = best;
+          try {
+            localStorage.setItem("laneDashBest", String(best));
+          } catch (_) {}
+        }
+
+        overlayTitle.textContent = "💥 Game Over!";
+        overlayText.textContent = `You scored ${finalScore} point${finalScore === 1 ? "" : "s"}. Ready for another run?`;
+        startButton.textContent = "Restart";
+        overlay.hidden = false;
+        draw();
+      }
+
+      function frame(time) {
+        if (state !== "running") return;
+        const delta = Math.min((time - lastTime) / 16.67 || 1, 2);
+        lastTime = time;
+
+        speed = Math.min(1 + score / 180, 3.2);
+        roadOffset += 5 * speed * delta;
+        spawnTimer += delta;
+
+        const spawnEvery = Math.max(38, 78 - speed * 10);
+        if (spawnTimer >= spawnEvery) {
+          spawnEnemy();
+          spawnTimer = 0;
+        }
+
+        for (const enemy of enemies) {
+          enemy.y += 4.2 * speed * delta;
+
+          if (!enemy.passed && enemy.y > H - 100) {
+            enemy.passed = true;
+            score += 10;
+          }
+        }
+
+        enemies = enemies.filter(enemy => enemy.y < H + carHeight);
+
+        // Surviving also adds points, slowly.
+        score += 0.025 * delta;
+
+        updateHud();
+        draw();
+
+        if (checkCollision()) {
+          gameOver();
+          return;
+        }
+
+        animationId = requestAnimationFrame(frame);
+      }
+
+      function startGame() {
+        if (animationId) cancelAnimationFrame(animationId);
+        playerLane = 1;
+        enemies = [];
+        score = 0;
+        speed = 1;
+        roadOffset = 0;
+        spawnTimer = 0;
+        updateHud();
+
+        state = "running";
+        overlay.hidden = true;
+        pauseButton.textContent = "Ⅱ  Pause";
+        lastTime = performance.now();
+        animationId = requestAnimationFrame(frame);
+      }
+
+      function pauseGame() {
+        if (state === "running") {
+          state = "paused";
+          if (animationId) cancelAnimationFrame(animationId);
+          overlayTitle.textContent = "⏸ Paused";
+          overlayText.textContent = "Take a breather. Your race is waiting.";
+          startButton.textContent = "Resume";
+          overlay.hidden = false;
+          pauseButton.textContent = "▶  Resume";
+        } else if (state === "paused") {
+          state = "running";
+          overlay.hidden = true;
+          pauseButton.textContent = "Ⅱ  Pause";
+          lastTime = performance.now();
+          animationId = requestAnimationFrame(frame);
+        }
+      }
+
+      function movePlayer(direction) {
+        if (state !== "running") return;
+        playerLane = Math.max(0, Math.min(laneCount - 1, playerLane + direction));
+      }
+
+      startButton.addEventListener("click", () => {
+        if (state === "paused") {
+          pauseGame();
+        } else {
+          startGame();
+        }
+      });
+
+      pauseButton.addEventListener("click", pauseGame);
+      document.getElementById("leftButton").addEventListener("click", () => movePlayer(-1));
+      document.getElementById("rightButton").addEventListener("click", () => movePlayer(1));
+
+      window.addEventListener("keydown", event => {
+        if (["ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
+
+        if (event.key === "ArrowLeft" || event.key.toLowerCase() === "a") movePlayer(-1);
+        if (event.key === "ArrowRight" || event.key.toLowerCase() === "d") movePlayer(1);
+
+        if (event.key === " " || event.key.toLowerCase() === "p") {
+          if (state === "running" || state === "paused") pauseGame();
+        }
+
+        if (event.key === "Enter" && (state === "ready" || state === "over")) startGame();
+      });
+
+      // Swipe controls are handy when tapping the road itself.
+      let touchStartX = null;
+      canvas.addEventListener("touchstart", event => {
+        touchStartX = event.changedTouches[0].clientX;
+      }, { passive: true });
+
+      canvas.addEventListener("touchend", event => {
+        if (touchStartX === null) return;
+        const dx = event.changedTouches[0].clientX - touchStartX;
+        if (Math.abs(dx) > 25) movePlayer(dx < 0 ? -1 : 1);
+        touchStartX = null;
+      }, { passive: true });
+
+      draw();
+    })();
+  </script>
+</body>
+</html>
